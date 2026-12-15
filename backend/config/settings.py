@@ -1,6 +1,5 @@
 import os
 from datetime import timedelta
-from urllib.parse import urlparse
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -10,14 +9,6 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
 DEBUG = os.environ.get("DEBUG", "True").strip().lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "*").split(",") if h.strip()]
-
-# Shared with the frontend (.env in both folders use the same key):
-# Django reads VITE_API_URL and automatically allows its hostname.
-VITE_API_URL = os.environ.get("VITE_API_URL", "").strip()
-if VITE_API_URL:
-    _api_host = urlparse(VITE_API_URL).hostname
-    if _api_host and _api_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
-        ALLOWED_HOSTS.append(_api_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -58,15 +49,23 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
 _database_url = os.environ.get("DATABASE_URL", "")
 if _database_url:
-    _parts = _database_url.replace("postgresql://", "").replace("postgres://", "")
-    _hostpart, _db = _parts.rsplit("/", 1) if "/" in _parts else ("", _parts)
-    _userpass, _, _hostport = _hostpart.partition("@")
-    _user, _, _pw = _userpass.partition(":")
-    _host, _, _port = _hostport.partition(":")
+    # Works with Render Postgres, Neon, Supabase, etc. Handles URL-encoded
+    # credentials and query params such as ?sslmode=require.
+    from urllib.parse import parse_qs, unquote, urlparse
+
+    _u = urlparse(_database_url)
+    _query = {k: v[0] for k, v in parse_qs(_u.query).items()}
+    _sslmode = _query.get("sslmode", "")
+    if not _sslmode and (_u.hostname or "").endswith("neon.tech"):
+        _sslmode = "require"
     DATABASES = {"default": {
-        "ENGINE": "django.db.backends.postgresql", "NAME": _db,
-        "USER": _user, "PASSWORD": _pw, "HOST": _host or "localhost",
-        "PORT": _port or "5432",
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": _u.path.lstrip("/"),
+        "USER": unquote(_u.username or ""),
+        "PASSWORD": unquote(_u.password or ""),
+        "HOST": _u.hostname or "localhost",
+        "PORT": str(_u.port or "5432"),
+        **({"OPTIONS": {"sslmode": _sslmode}} if _sslmode else {}),
     }}
 
 AUTH_PASSWORD_VALIDATORS = []  # dev-friendly; frontend enforces min length
