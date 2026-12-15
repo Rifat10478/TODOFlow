@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  // VITE_API_URL is set in frontend/.env locally and in Vercel's env vars
+  // in production; the Render URL is the fallback for builds without it.
+  baseURL: import.meta.env.VITE_API_URL || 'https://todoflow-2.onrender.com/api',
   headers: { 'Content-Type': 'application/json' },
 });
 
