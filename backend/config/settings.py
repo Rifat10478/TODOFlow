@@ -63,7 +63,10 @@ MEDIA_ROOT = BASE_DIR / "media"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CORS_ALLOW_ALL_ORIGINS = DEBUG
-_cors = os.environ.get("CORS_ALLOWED_ORIGINS", "")
+_cors = os.environ.get(
+    "CORS_ALLOWED_ORIGINS",
+    "http://127.0.0.1:5173,http://localhost:5173,https://todo-flow-rosy.vercel.app",
+)
 if _cors:
     CORS_ALLOWED_ORIGINS = [o.strip() for o in _cors.split(",") if o.strip()]
 
