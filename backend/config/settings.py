@@ -46,27 +46,11 @@ TEMPLATES = [{
 }]
 WSGI_APPLICATION = "config.wsgi.application"
 
+# SQLite database (simple, no setup). Tables are created by
+# `python manage.py migrate` — on Render this is in the Start Command.
+# NOTE: on Render's free tier the filesystem is ephemeral, so SQLite
+# data is reset on every redeploy/restart.
 DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / "db.sqlite3"}}
-_database_url = os.environ.get("DATABASE_URL", "")
-if _database_url:
-    # Works with Render Postgres, Neon, Supabase, etc. Handles URL-encoded
-    # credentials and query params such as ?sslmode=require.
-    from urllib.parse import parse_qs, unquote, urlparse
-
-    _u = urlparse(_database_url)
-    _query = {k: v[0] for k, v in parse_qs(_u.query).items()}
-    _sslmode = _query.get("sslmode", "")
-    if not _sslmode and (_u.hostname or "").endswith("neon.tech"):
-        _sslmode = "require"
-    DATABASES = {"default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": _u.path.lstrip("/"),
-        "USER": unquote(_u.username or ""),
-        "PASSWORD": unquote(_u.password or ""),
-        "HOST": _u.hostname or "localhost",
-        "PORT": str(_u.port or "5432"),
-        **({"OPTIONS": {"sslmode": _sslmode}} if _sslmode else {}),
-    }}
 
 AUTH_PASSWORD_VALIDATORS = []  # dev-friendly; frontend enforces min length
 LANGUAGE_CODE = "en-us"
