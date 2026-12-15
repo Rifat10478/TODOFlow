@@ -1,5 +1,6 @@
 import os
 from datetime import timedelta
+from urllib.parse import urlparse
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -9,6 +10,14 @@ load_dotenv(BASE_DIR / ".env")
 SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-in-production")
 DEBUG = os.environ.get("DEBUG", "True").strip().lower() in ("true", "1", "yes")
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+
+# Shared with the frontend (.env in both folders use the same key):
+# Django reads VITE_API_URL and automatically allows its hostname.
+VITE_API_URL = os.environ.get("VITE_API_URL", "").strip()
+if VITE_API_URL:
+    _api_host = urlparse(VITE_API_URL).hostname
+    if _api_host and _api_host not in ALLOWED_HOSTS and "*" not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_api_host)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
